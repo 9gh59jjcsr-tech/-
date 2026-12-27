@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Секретное сообщение</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #000;
+      color: #fff;
+      font-family: 'Courier New', Courier, monospace;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #terminal {
+      width: 90%;
+      max-width: 420px;
+      padding: 20px;
+      line-height: 1.6;
+      font-size: 15px;
+    }
+
+    .system {
+      color: #ff3b5c;
+    }
+
+    .status {
+      color: #00ff9d;
+    }
+
+    .prompt {
+      color: #ccc;
+      margin-top: 18px;
+    }
+
+    #button-container {
+      margin-top: 30px;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    #secret-btn {
+      background: #c41e3a;
+      color: white;
+      border: none;
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 0 20px rgba(196, 30, 58, 0.5);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    #secret-btn:active {
+      transform: scale(0.96);
+    }
+
+    #hint {
+      margin-top: 16px;
+      font-size: 13px;
+      color: #666;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    #heart-container {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      overflow: hidden;
+    }
+
+    .love-text {
+      position: absolute;
+      color: #ff2d55;
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 0.8s ease, transform 1.2s cubic-bezier(0.23, 1, 0.32, 1);
+      text-shadow: 0 0 8px rgba(255, 45, 85, 0.6);
+      pointer-events: none;
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 15px;
+      background: #00ff9d;
+      margin-left: 4px;
+      animation: blink 1s infinite;
+      vertical-align: middle;
+    }
+
+    @keyframes blink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="terminal">
+    <div id="line1" class="system"></div>
+    <div id="line2" class="status" style="margin-top: 8px;"></div>
+    <div id="line3" class="prompt" style="margin-top: 20px;"></div>
+  </div>
+
+  <div id="button-container">
+    <button id="secret-btn">
+      <span>🔒</span>
+      <span>СЕКРЕТНОЕ СООБЩЕНИЕ</span>
+    </button>
+    <div id="hint">(или просто нажми в любом месте)</div>
+  </div>
+
+  <div id="heart-container"></div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      tg.setHeaderColor('#000000');
+      tg.setBackgroundColor('#000000');
+    }
+
+    const phrases = [
+      "Я тебя люблю", "I love you", "Te amo", "Ich liebe dich",
+      "Je t'aime", "Ti amo", "사랑해", "我爱你", "Seni seviyorum",
+      "Anh yêu em", "Kocham cię", "Jag älskar dig", "Eu te amo",
+      "愛してる", "Aku cinta kamu", "Ik hou van jou", "Σ' αγαπώ",
+      "Я тебе кохаю", "ฉันรักเธอ", "Tôi yêu bạn", "Mahal kita",
+      "I love you", "Te amo", "Я тебя люблю", "Ich liebe dich",
+      "Je t'aime", "사랑해", "我爱你", "Seni seviyorum", "Ti amo",
+      "Kocham cię", "Jag älskar dig", "Eu te amo", "愛してる",
+      "Aku cinta kamu", "Ik hou van jou", "Σ' αγαπώ", "Я тебе кохаю",
+      "ฉันรักเธอ", "Anh yêu em", "Mahal kita", "I love you",
+      "Te amo", "Я тебя люблю", "Ich liebe dich", "Je t'aime",
+      "사랑해", "我爱你", "Seni seviyorum", "Ti amo", "Kocham cię"
+    ];
+
+    function typeText(element, text, speed = 35) {
+      return new Promise(resolve => {
+        let i = 0;
+        element.innerHTML = "";
+        const interval = setInterval(() => {
+          if (i < text.length) {
+            element.innerHTML += text.charAt(i);
+            i++;
+          } else {
+            clearInterval(interval);
+            resolve();
+          }
+        }, speed);
+      });
+    }
+
+    async function startTerminal() {
+      const line1 = document.getElementById("line1");
+      const line2 = document.getElementById("line2");
+      const line3 = document.getElementById("line3");
+      const btnContainer = document.getElementById("button-container");
+      const hint = document.getElementById("hint");
+
+      await typeText(line1, "[system] Initializing heart.PROTOCOL_v2.0 ...", 28);
+      await new Promise(r => setTimeout(r, 600));
+
+      await typeText(line2, "[status] READY", 40);
+      await new Promise(r => setTimeout(r, 500));
+
+      await typeText(line3, "> Секретное сообщение для тебя, открой его", 32);
+      await new Promise(r => setTimeout(r, 400));
+
+      btnContainer.style.opacity = "1";
+      hint.style.opacity = "1";
+    }
+
+    function getHeartPosition(t, scale = 1) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+      return {
+        x: x * scale,
+        y: y * scale
+      };
+    }
+
+    function showHeart() {
+      const terminal = document.getElementById("terminal");
+      const btnContainer = document.getElementById("button-container");
+      const heartContainer = document.getElementById("heart-container");
+
+      terminal.style.display = "none";
+      btnContainer.style.display = "none";
+      heartContainer.style.display = "flex";
+
+      const centerX = window.innerWidth / 2;
+      const centerY = window.innerHeight / 2 - 20;
+      const scale = Math.min(window.innerWidth, window.innerHeight) / 45;
+
+      const total = phrases.length;
+      for (let i = 0; i < total; i++) {
+        const el = document.createElement("div");
+        el.className = "love-text";
+        el.textContent = phrases[i % phrases.length];
+
+        const startX = (Math.random() - 0.5) * window.innerWidth * 1.4;
+        const startY = (Math.random() - 0.5) * window.innerHeight * 1.4;
+
+        el.style.left = centerX + startX + "px";
+        el.style.top = centerY + startY + "px";
+        el.style.transform = `translate(-50%, -50%) scale(0.6)`;
+        el.style.fontSize = (11 + Math.random() * 5) + "px";
+        el.style.opacity = "0";
+
+        heartContainer.appendChild(el);
+
+        const t = (i / total) * Math.PI * 2;
+        const pos = getHeartPosition(t, scale);
+
+        setTimeout(() => {
+          el.style.opacity = "0.95";
+          el.style.left = centerX + pos.x + "px";
+          el.style.top = centerY + pos.y + "px";
+          el.style.transform = `translate(-50%, -50%) scale(1)`;
+        }, 80 + i * 45);
+      }
+
+      setTimeout(() => {
+        heartContainer.style.transition = "transform 0.6s ease";
+        heartContainer.style.transform = "scale(1.03)";
+        setTimeout(() => {
+          heartContainer.style.transform = "scale(1)";
+        }, 600);
+      }, total * 45 + 800);
+    }
+
+    document.getElementById("secret-btn").addEventListener("click", showHeart);
+    document.body.addEventListener("click", (e) => {
+      if (document.getElementById("button-container").style.opacity === "1") {
+        showHeart();
+      }
+    });
+
+    window.addEventListener("load", () => {
+      setTimeout(startTerminal, 400);
+    });
+  </script>
+</body>
+</html>
